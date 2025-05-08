@@ -4,22 +4,17 @@ import (
 	"time"
 
 	databaseHandler "gitlab.com/whodo-projects/saas/whodo-api-auth/shared/database"
+	"gitlab.com/whodo-projects/saas/whodo-api-tracking/internal/domain/repository"
 	"gitlab.com/whodo-projects/saas/whodo-api-tracking/shared/models"
 
 	"gorm.io/gorm"
 )
 
-type TrackingRepository interface {
-	CreateTimeTrackingSession(session *models.TimeTrackingSession) error
-	UpdateTimeTrackingSession(session *models.TimeTrackingSession) error
-	FindActiveSession(entityID uint64, entityType string, userID uint64) (*models.TimeTrackingSession, error)
-}
-
 type trackingRepository struct {
 	db *gorm.DB
 }
 
-func NewTrackingRepository() TrackingRepository {
+func NewTrackingRepository() repository.TrackingRepository {
 	return &trackingRepository{
 		db: databaseHandler.GetDB(),
 	}
