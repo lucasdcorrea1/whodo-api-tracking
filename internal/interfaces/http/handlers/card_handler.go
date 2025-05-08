@@ -7,8 +7,8 @@ package handlers
 // 	"strconv"
 // 	"time"
 
-// 	"gitlab.com/whodo-projects/saas/whodo-api-tracking/internal/application/usecases"
-// 	"gitlab.com/whodo-projects/saas/whodo-api-tracking/internal/domain/models"
+// 	"gitlab.com/whodo-projects/saas/whodo-api-tracking/shared/models"
+// 	"gitlab.com/whodo-projects/saas/whodo-api-tracking/shared/models"
 // 	"gitlab.com/whodo-projects/saas/whodo-api-tracking/internal/domain/services"
 // 	"gitlab.com/whodo-projects/saas/whodo-api-tracking/internal/infra/services/websocketservice"
 // 	"gitlab.com/whodo-projects/saas/whodo-api-tracking/internal/interfaces/http/dto"

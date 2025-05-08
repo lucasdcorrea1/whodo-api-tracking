@@ -5,8 +5,8 @@ import (
 	"time"
 
 	permissions "gitlab.com/whodo-projects/saas/whodo-api-auth/shared/permissions"
-	"gitlab.com/whodo-projects/saas/whodo-api-tracking/internal/domain/models"
 	"gitlab.com/whodo-projects/saas/whodo-api-tracking/internal/domain/repository"
+	"gitlab.com/whodo-projects/saas/whodo-api-tracking/shared/models"
 )
 
 type TrackingUseCase interface {

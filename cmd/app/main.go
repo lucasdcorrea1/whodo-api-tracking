@@ -15,8 +15,8 @@ import (
 	"gitlab.com/whodo-projects/saas/whodo-api-tracking/internal/app"
 	"gitlab.com/whodo-projects/saas/whodo-api-tracking/internal/interfaces/http/handlers/websocket"
 	"gitlab.com/whodo-projects/saas/whodo-api-tracking/internal/interfaces/http/handlers/websocket/hub"
-	"gitlab.com/whodo-projects/saas/whodo-api-tracking/internal/persistence/repositories"
 	v1 "gitlab.com/whodo-projects/saas/whodo-api-tracking/internal/presentation/controllers/v1"
+	"gitlab.com/whodo-projects/saas/whodo-api-tracking/shared/repositories"
 	"go.uber.org/zap"
 )
 

@@ -7,10 +7,10 @@ import (
 	"time"
 
 	permissions "gitlab.com/whodo-projects/saas/whodo-api-auth/shared/permissions"
-	"gitlab.com/whodo-projects/saas/whodo-api-tracking/internal/application/usecases"
-	"gitlab.com/whodo-projects/saas/whodo-api-tracking/internal/domain/models"
 	"gitlab.com/whodo-projects/saas/whodo-api-tracking/internal/infra/services/websocketservice"
 	"gitlab.com/whodo-projects/saas/whodo-api-tracking/internal/interfaces/http/handlers/websocket/hub"
+	"gitlab.com/whodo-projects/saas/whodo-api-tracking/shared/models"
+	"gitlab.com/whodo-projects/saas/whodo-api-tracking/shared/usecases"
 
 	"github.com/gin-gonic/gin"
 )

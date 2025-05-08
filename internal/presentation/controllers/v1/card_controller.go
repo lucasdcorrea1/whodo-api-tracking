@@ -5,10 +5,10 @@ import (
 	permissions "gitlab.com/whodo-projects/saas/whodo-api-auth/shared/permissions"
 	roleUseCase "gitlab.com/whodo-projects/saas/whodo-api-auth/shared/usecases"
 	userUseCase "gitlab.com/whodo-projects/saas/whodo-api-auth/shared/usecases"
-	"gitlab.com/whodo-projects/saas/whodo-api-tracking/internal/application/usecases"
 	"gitlab.com/whodo-projects/saas/whodo-api-tracking/internal/domain/repository"
 	"gitlab.com/whodo-projects/saas/whodo-api-tracking/internal/interfaces/http/handlers"
 	"gitlab.com/whodo-projects/saas/whodo-api-tracking/internal/interfaces/http/handlers/websocket/hub"
+	"gitlab.com/whodo-projects/saas/whodo-api-tracking/shared/usecases"
 )
 
 func RegisterTrackingRoutes(router *gin.Engine,

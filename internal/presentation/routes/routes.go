@@ -2,10 +2,10 @@ package routes
 
 import (
 	"gitlab.com/whodo-projects/saas/whodo-api-auth/shared/permissions"
-	"gitlab.com/whodo-projects/saas/whodo-api-tracking/internal/application/usecases"
 	"gitlab.com/whodo-projects/saas/whodo-api-tracking/internal/domain/repository"
 	"gitlab.com/whodo-projects/saas/whodo-api-tracking/internal/interfaces/http/handlers"
 	"gitlab.com/whodo-projects/saas/whodo-api-tracking/internal/interfaces/http/handlers/websocket/hub"
+	"gitlab.com/whodo-projects/saas/whodo-api-tracking/shared/usecases"
 
 	"github.com/gin-gonic/gin"
 	roleUseCase "gitlab.com/whodo-projects/saas/whodo-api-auth/shared/usecases"

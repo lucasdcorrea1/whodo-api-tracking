@@ -4,8 +4,8 @@ import (
 	"time"
 
 	databaseHandler "gitlab.com/whodo-projects/saas/whodo-api-auth/shared/database"
-	"gitlab.com/whodo-projects/saas/whodo-api-tracking/internal/domain/models"
 	"gitlab.com/whodo-projects/saas/whodo-api-tracking/internal/domain/repository"
+	"gitlab.com/whodo-projects/saas/whodo-api-tracking/shared/models"
 
 	"gorm.io/gorm"
 )

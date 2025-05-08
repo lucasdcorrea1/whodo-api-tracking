@@ -1,6 +1,10 @@
 package models
 
-import "time"
+import (
+	"time"
+
+	"gitlab.com/whodo-projects/saas/whodo-api-auth/shared/models"
+)
 
 type TimeTrackingStatus string
 
@@ -24,7 +28,7 @@ type TimeTrackingSession struct {
 	EntityID         uint64             `json:"entityId" gorm:"index:idx_entity_user"`
 	EntityType       string             `json:"entityType" gorm:"index:idx_entity_user"`
 	UserID           uint64             `json:"userId" gorm:"index:idx_entity_user"`
-	User             *User              `json:"user" gorm:"foreignKey:UserID;references:ID"`
+	User             models.User        `json:"user" gorm:"foreignKey:UserID;references:ID"`
 	StartTime        time.Time          `json:"startTime"`
 	EndTime          *time.Time         `json:"endTime"`
 	TotalTimeMinutes float64            `json:"totalTimeMinutes"`
