@@ -26,6 +26,8 @@ type TrackingUseCase interface {
 	GetAllEntityByUser(entityType string, userID uint64, startDate, endDate time.Time) ([]models.TimeTrackingEvent, error)
 	GetAllEntityByUserAndCompany(entityType string, userID *uint64, companyID uint64, startDate, endDate time.Time) ([]models.TimeTrackingEvent, error)
 	FindLastTracking(userID uint64, entityType string) (*models.TimeTrackingEvent, error)
+	GetAllEntitySessionByUser(entityType string, userID uint64, startDate, endDate time.Time) ([]models.TimeTrackingSession, error)
+	GetAllEntitySessionByUserAndCompany(entityType string, userID uint64, companyID uint64, startDate, endDate time.Time) ([]models.TimeTrackingSession, error)
 }
 
 type trackingUseCase struct {
@@ -38,6 +40,14 @@ func NewTrackingUseCase(trackingRepo repository.TrackingRepository, permissionSe
 		trackingRepo:      trackingRepo,
 		permissionService: permissionService,
 	}
+}
+
+func (uc *trackingUseCase) GetAllEntitySessionByUserAndCompany(entityType string, userID uint64, companyID uint64, startDate, endDate time.Time) ([]models.TimeTrackingSession, error) {
+	return uc.trackingRepo.GetAllEntitySessionByUserAndCompany(entityType, userID, companyID, startDate, endDate)
+}
+
+func (uc *trackingUseCase) GetAllEntitySessionByUser(entityType string, userID uint64, startDate, endDate time.Time) ([]models.TimeTrackingSession, error) {
+	return uc.trackingRepo.GetAllEntitySessionByUser(entityType, userID, startDate, endDate)
 }
 
 func (uc *trackingUseCase) FindLastTracking(userID uint64, entityType string) (*models.TimeTrackingEvent, error) {

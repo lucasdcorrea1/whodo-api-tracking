@@ -38,6 +38,8 @@ func RegisterTrackingRoutes(router *gin.Engine,
 		// api.GET("/tracking/:type/:id/users", trackingHandler.GetTrackingEntityByUser)
 		// api.GET("/tracking/:type/:id/all", trackingHandler.GetAllTrackingHistory)
 		api.GET("/tracking/:type/users", trackingHandler.GetAllEntityByUser)
+		api.GET("/tracking/:type/sessions/users", trackingHandler.GetAllEntitySessionByUser)
+
 		// api.GET("/tracking/history/all", trackingHandler.GetAllTrackingHistory)
 	}
 }

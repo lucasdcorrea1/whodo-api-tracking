@@ -179,3 +179,46 @@ func (r *trackingRepository) FindLastTracking(userID uint64, entityType string) 
 	err := r.db.Where("user_id = ? AND event_type = ?", userID, entityType).Order("event_timestamp desc").First(&event).Error
 	return &event, err
 }
+
+func (r *trackingRepository) GetAllEntitySessionByUser(entityType string, userID uint64, startDate, endDate time.Time) ([]models.TimeTrackingSession, error) {
+	var sessions []models.TimeTrackingSession
+	query := r.db.Model(&models.TimeTrackingSession{}).
+		Preload("User").
+		Where("entity_type = ? AND user_id = ?", entityType, userID)
+
+	if !startDate.IsZero() {
+		query = query.Where("DATE(start_time) >= DATE(?)", startDate)
+	}
+
+	if !endDate.IsZero() {
+		endDate = time.Date(endDate.Year(), endDate.Month(), endDate.Day(), 23, 59, 59, 999999999, endDate.Location())
+		query = query.Where("DATE(start_time) <= DATE(?)", endDate)
+	}
+
+	err := query.Find(&sessions).Error
+	return sessions, err
+}
+
+func (r *trackingRepository) GetAllEntitySessionByUserAndCompany(entityType string, userID uint64, companyID uint64, startDate, endDate time.Time) ([]models.TimeTrackingSession, error) {
+	var sessions []models.TimeTrackingSession
+	query := r.db.Model(&models.TimeTrackingSession{}).
+		Joins("LEFT JOIN users ON time_tracking_sessions.user_id = users.id").
+		Where("entity_type = ? AND users.company_id = ?", entityType, companyID).
+		Preload("User")
+
+	if userID > 0 {
+		query = query.Where("time_tracking_sessions.user_id = ?", userID)
+	}
+
+	if !startDate.IsZero() {
+		query = query.Where("DATE(start_time) >= DATE(?)", startDate)
+	}
+
+	if !endDate.IsZero() {
+		endDate = time.Date(endDate.Year(), endDate.Month(), endDate.Day(), 23, 59, 59, 999999999, endDate.Location())
+		query = query.Where("DATE(start_time) <= DATE(?)", endDate)
+	}
+
+	err := query.Find(&sessions).Error
+	return sessions, err
+}

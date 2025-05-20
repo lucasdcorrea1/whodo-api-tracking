@@ -47,6 +47,61 @@ func NewTrackingHandler(trackingUseCase usecases.TrackingUseCase, permissionServ
 // @Produce json
 // @Param id path int true "ID da entidade"
 
+func (h *TrackingHandler) GetAllEntitySessionByUser(c *gin.Context) {
+	user, errResp := h.permissionService.GetUser(c)
+	if errResp != nil {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": errResp.Error()})
+		return
+	}
+
+	entityType := c.Param("type")
+	if entityType == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Tipo da entidade é obrigatório"})
+		return
+	}
+
+	userIdStr := c.Query("userId")
+	startDateStr := c.Query("startDate")
+	endDateStr := c.Query("endDate")
+
+	isAdmin, _ := h.permissionService.IsAdmin(user.Roles)
+
+	var userId uint64
+
+	if isAdmin {
+		if userIdStr != "" {
+			userId, _ = strconv.ParseUint(userIdStr, 10, 64)
+		}
+	} else {
+		userId = user.ID
+	}
+
+	var startDate, endDate time.Time
+
+	if startDateStr != "" {
+		startDate, _ = time.Parse("2006-01-02", startDateStr)
+	}
+
+	if endDateStr != "" {
+		endDate, _ = time.Parse("2006-01-02", endDateStr)
+	}
+
+	var entitySessions []models.TimeTrackingSession
+	var err error
+
+	if isAdmin {
+		entitySessions, err = h.trackingUseCase.GetAllEntitySessionByUserAndCompany(entityType, userId, *user.CompanyID, startDate, endDate)
+	} else {
+		entitySessions, err = h.trackingUseCase.GetAllEntitySessionByUser(entityType, userId, startDate, endDate)
+	}
+
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{"message": "Tracking by user", "user": entitySessions})
+}
 func (h *TrackingHandler) CreateTracking(c *gin.Context) {
 	user, errResp := h.permissionService.GetUser(c)
 	if errResp != nil {

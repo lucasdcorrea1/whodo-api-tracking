@@ -34,7 +34,7 @@ type TimeTrackingSession struct {
 	EntityID         *uint64            `json:"entityId,omitempty" gorm:"column:entity_id;index:idx_tts_entity_user;default:null"`
 	EntityType       *string            `json:"entityType,omitempty" gorm:"column:entity_type;index:idx_tts_entity_user;default:null"`
 	UserID           uint64             `json:"userId" gorm:"column:user_id;index:idx_tts_entity_user"`
-	User             authModels.User    `json:"user" gorm:"foreignKey:UserID;references:ID;migration:false"`
+	User             *authModels.User   `json:"user" gorm:"foreignKey:UserID;references:ID;migration:false"`
 	StartTime        time.Time          `json:"startTime" gorm:"column:start_time"`
 	EndTime          *time.Time         `json:"endTime,omitempty" gorm:"column:end_time;default:null"`
 	TotalTimeMinutes float64            `json:"totalTimeMinutes" gorm:"column:total_time_minutes"`
@@ -96,7 +96,7 @@ func (s *TimeTrackingSession) PreloadUser(db *gorm.DB) error {
 		return err
 	}
 
-	s.User = user
+	s.User = &user
 	return nil
 }
 
