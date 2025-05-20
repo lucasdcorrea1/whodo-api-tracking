@@ -1,6 +1,7 @@
 package repositories
 
 import (
+	"log"
 	"time"
 
 	databaseHandler "gitlab.com/whodo-projects/saas/whodo-api-auth/shared/database"
@@ -28,10 +29,15 @@ func (r *trackingRepository) UpdateTimeTrackingSession(session *models.TimeTrack
 	return r.db.Save(session).Error
 }
 
-func (r *trackingRepository) FindActiveSession(entityID uint64, entityType string, userID uint64) (*models.TimeTrackingSession, error) {
+func (r *trackingRepository) FindActiveSession(entityID *uint64, entityType string, userID uint64) (*models.TimeTrackingSession, error) {
 	var session models.TimeTrackingSession
-	err := r.db.Where("entity_id = ? AND entity_type = ? AND user_id = ? AND status = ?",
-		entityID, entityType, userID, models.StatusActive).First(&session).Error
+	query := r.db.Where("entity_type = ? AND user_id = ? AND status = ?",
+		entityType, userID, models.StatusActive)
+	if entityID != nil {
+		query = query.Where("entity_id = ?", entityID)
+	}
+	err := query.First(&session).Error
+
 	if err == gorm.ErrRecordNotFound {
 		return nil, nil
 	}
@@ -40,21 +46,29 @@ func (r *trackingRepository) FindActiveSession(entityID uint64, entityType strin
 
 func (r *trackingRepository) ListUserSessions(entityID uint64, entityType string, userID uint64, startDate, endDate time.Time) ([]models.TimeTrackingSession, error) {
 	var sessions []models.TimeTrackingSession
-	query := r.db.Where("entity_id = ? AND entity_type = ?", entityID, entityType)
+	query := r.db.Model(&models.TimeTrackingSession{}).
+		Where("time_tracking_sessions.entity_id = ? AND time_tracking_sessions.entity_type = ?", entityID, entityType)
+
 	if userID > 0 {
-		query = query.Where("user_id = ?", userID)
+		query = query.Where("time_tracking_sessions.user_id = ?", userID)
 	}
 	if !startDate.IsZero() {
-		query = query.Where("start_time >= ?", startDate)
+		query = query.Where("time_tracking_sessions.start_time >= ?", startDate)
 	}
 	if !endDate.IsZero() {
-		query = query.Where("start_time <= ?", endDate)
+		query = query.Where("time_tracking_sessions.start_time <= ?", endDate)
 	}
-	err := query.Order("start_time desc").Preload("User").Find(&sessions).Error
+
+	// Use Joins em vez de Preload para obter dados do usuário
+	query = query.Joins("LEFT JOIN users ON time_tracking_sessions.user_id = users.id")
+	query = query.Select("time_tracking_sessions.*")
+
+	err := query.Order("time_tracking_sessions.start_time desc").Find(&sessions).Error
+
 	return sessions, err
 }
 
-func (r *trackingRepository) CreateTimeTrackingEvent(event *models.TimeTrackingEvent) error {
+func (r *trackingRepository) CreateTimeTracking(event *models.TimeTrackingEvent) error {
 	return r.db.Create(event).Error
 }
 
@@ -64,43 +78,37 @@ func (r *trackingRepository) ListSessionEvents(sessionID uint64) ([]models.TimeT
 	return events, err
 }
 
-func (r *trackingRepository) UpdateDailySummary(summary *models.TimeTrackingDailySummary) error {
-	return r.db.Save(summary).Error
-}
+// func (r *trackingRepository) UpdateDailySummary(summary *models.TimeTrackingDailySummary) error {
+// 	return r.db.Save(summary).Error
+// }
 
-func (r *trackingRepository) GetDailySummary(entityID uint64, entityType string, userID uint64, date time.Time) (*models.TimeTrackingDailySummary, error) {
-	var summary models.TimeTrackingDailySummary
-	err := r.db.Where("entity_id = ? AND entity_type = ? AND user_id = ? AND work_date = ?",
-		entityID, entityType, userID, date).First(&summary).Error
-	if err == gorm.ErrRecordNotFound {
-		return nil, nil
-	}
-	return &summary, err
-}
-
-func (r *trackingRepository) GetUserWorkStats(entityID uint64, entityType string, userID uint64, startDate, endDate time.Time) ([]models.TimeTrackingDailySummary, error) {
-	var summaries []models.TimeTrackingDailySummary
-	query := r.db.Where("entity_id = ? AND entity_type = ? AND user_id = ?", entityID, entityType, userID)
-	if !startDate.IsZero() {
-		query = query.Where("work_date >= ?", startDate)
-	}
-	if !endDate.IsZero() {
-		query = query.Where("work_date <= ?", endDate)
-	}
-	err := query.Order("work_date").Find(&summaries).Error
-	return summaries, err
-}
+// func (r *trackingRepository) GetDailySummary(entityID uint64, entityType string, userID uint64, date time.Time) (*models.TimeTrackingDailySummary, error) {
+// 	var summary models.TimeTrackingDailySummary
+// 	err := r.db.Where("entity_id = ? AND entity_type = ? AND user_id = ? AND work_date = ?",
+// 		entityID, entityType, userID, date).First(&summary).Error
+// 	if err == gorm.ErrRecordNotFound {
+// 		return nil, nil
+// 	}
+// 	return &summary, err
+// }
 
 func (r *trackingRepository) GetAllTrackingHistory(userID uint64, startDate, endDate time.Time) ([]models.TimeTrackingSession, error) {
 	var sessions []models.TimeTrackingSession
-	query := r.db.Where("user_id = ?", userID)
+	query := r.db.Model(&models.TimeTrackingSession{}).
+		Where("time_tracking_sessions.user_id = ?", userID)
+
 	if !startDate.IsZero() {
-		query = query.Where("start_time >= ?", startDate)
+		query = query.Where("time_tracking_sessions.start_time >= ?", startDate)
 	}
 	if !endDate.IsZero() {
-		query = query.Where("start_time <= ?", endDate)
+		query = query.Where("time_tracking_sessions.start_time <= ?", endDate)
 	}
-	err := query.Order("start_time desc").Preload("User").Find(&sessions).Error
+
+	// Use Joins em vez de Preload para obter dados do usuário
+	query = query.Joins("LEFT JOIN users ON time_tracking_sessions.user_id = users.id")
+	query = query.Select("time_tracking_sessions.*")
+
+	err := query.Order("time_tracking_sessions.start_time desc").Find(&sessions).Error
 	return sessions, err
 }
 
@@ -123,4 +131,51 @@ func (r *trackingRepository) GetAllUsersTrackingHistory(entityID uint64, entityT
 
 	err := query.Order("time_tracking_sessions.start_time desc").Find(&sessions).Error
 	return sessions, err
+}
+
+func (r *trackingRepository) GetAllEntityByUser(entityType string, userID uint64, startDate, endDate time.Time) ([]models.TimeTrackingEvent, error) {
+	var sessions []models.TimeTrackingEvent
+	log.Println(entityType, userID, startDate, endDate)
+	query := r.db.Where("event_type = ? AND user_id = ?", entityType, userID)
+	if !startDate.IsZero() {
+		query = query.Where("DATE(event_timestamp) >= DATE(?)", startDate)
+	}
+	if !endDate.IsZero() {
+		endDate = time.Date(endDate.Year(), endDate.Month(), endDate.Day(), 23, 59, 59, 999999999, endDate.Location())
+		query = query.Where("DATE(event_timestamp) <= DATE(?)", endDate)
+	}
+	err := query.Order("event_timestamp asc").Find(&sessions).Error
+	return sessions, err
+}
+
+func (r *trackingRepository) GetAllEntityByUserAndCompany(entityType string, userID *uint64, companyID uint64, startDate, endDate time.Time) ([]models.TimeTrackingEvent, error) {
+	var sessions []models.TimeTrackingEvent
+	query := r.db.Model(&models.TimeTrackingEvent{}).
+		Where("event_type = ?", entityType)
+
+	if userID != nil {
+		query = query.Where("user_id = ?", userID)
+	}
+	if !startDate.IsZero() {
+		query = query.Where("DATE(event_timestamp) >= DATE(?)", startDate)
+	}
+	if !endDate.IsZero() {
+		query = query.Where("DATE(event_timestamp) <= DATE(?)", endDate)
+	}
+	err := query.Order("event_timestamp asc").Find(&sessions).Error
+	return sessions, err
+}
+
+func (r *trackingRepository) CreateManualTimeEntry(event *models.TimeTrackingEvent, manual *models.ManualTimeEntry) error {
+	return r.db.Create(manual).Error
+}
+
+func (r *trackingRepository) CreateTracking(entityID uint64, entityType string, event *models.TimeTrackingEvent) error {
+	return r.db.Create(event).Error
+}
+
+func (r *trackingRepository) FindLastTracking(userID uint64, entityType string) (*models.TimeTrackingEvent, error) {
+	var event models.TimeTrackingEvent
+	err := r.db.Where("user_id = ? AND event_type = ?", userID, entityType).Order("event_timestamp desc").First(&event).Error
+	return &event, err
 }

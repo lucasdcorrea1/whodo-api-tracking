@@ -3,11 +3,13 @@ package handlers
 import (
 	"encoding/json"
 	"net/http"
+	"sort"
 	"strconv"
 	"time"
 
 	permissions "gitlab.com/whodo-projects/saas/whodo-api-auth/shared/permissions"
 	"gitlab.com/whodo-projects/saas/whodo-api-tracking/internal/infra/services/websocketservice"
+	"gitlab.com/whodo-projects/saas/whodo-api-tracking/internal/interfaces/http/dto"
 	"gitlab.com/whodo-projects/saas/whodo-api-tracking/internal/interfaces/http/handlers/websocket/hub"
 	"gitlab.com/whodo-projects/saas/whodo-api-tracking/shared/models"
 	"gitlab.com/whodo-projects/saas/whodo-api-tracking/shared/usecases"
@@ -16,13 +18,13 @@ import (
 )
 
 type StartTrackingRequest struct {
-	UserID uint64 `json:"userId" binding:"required"`
-	Notes  string `json:"notes"`
+	UserID *uint64 `json:"userId"`
+	Notes  string  `json:"notes"`
 }
 
 type EndTrackingRequest struct {
-	UserID uint64 `json:"userId" binding:"required"`
-	Notes  string `json:"notes"`
+	UserID *uint64 `json:"userId"`
+	Notes  string  `json:"notes"`
 }
 
 type TrackingHandler struct {
@@ -39,6 +41,203 @@ func NewTrackingHandler(trackingUseCase usecases.TrackingUseCase, permissionServ
 	}
 }
 
+// @Summary Cria uma entrada manual de tempo
+// @Description Cria uma entrada manual de tempo para um usuário específico
+// @Tags Tracking
+// @Produce json
+// @Param id path int true "ID da entidade"
+
+func (h *TrackingHandler) CreateTracking(c *gin.Context) {
+	user, errResp := h.permissionService.GetUser(c)
+	if errResp != nil {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": errResp.Error()})
+		return
+	}
+
+	entityID, err := strconv.ParseUint(c.Param("id"), 10, 64)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "ID da entidade inválido"})
+		return
+	}
+
+	entityType := c.Param("type")
+	if entityType == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Tipo da entidade é obrigatório"})
+		return
+	}
+
+	// var req dto.CreateTrackingRequest
+	// if err := c.ShouldBindJSON(&req); err != nil {
+	// 	c.JSON(http.StatusBadRequest, gin.H{"error": "Requisição inválida: " + err.Error()})
+	// 	return
+	// }
+
+	findLastTracking, _ := h.trackingUseCase.FindLastTracking(user.ID, entityType)
+
+	details := "Entrada"
+	if findLastTracking.Details == "Entrada" && findLastTracking.EventTimestamp.Format("2006-01-02") == time.Now().Format("2006-01-02") {
+		details = "Saída"
+	}
+
+	now := time.Now()
+	event := &models.TimeTrackingEvent{
+		UserID:         user.ID,
+		EventType:      models.EventPonto,
+		EventTimestamp: now,
+		Details:        details,
+	}
+
+	if err := h.trackingUseCase.CreateTracking(entityID, entityType, event); err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{"message": "Tracking criado com sucesso"})
+}
+
+func (h *TrackingHandler) CreateManualTimeEntry(c *gin.Context) {
+	user, errResp := h.permissionService.GetUser(c)
+	if errResp != nil {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": errResp.Error()})
+		return
+	}
+
+	var req dto.CreateManualTimeEntryRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Requisição inválida: " + err.Error()})
+		return
+	}
+
+	now := time.Now()
+	event := &models.TimeTrackingEvent{
+		UserID:         user.ID,
+		EventType:      models.EventManual,
+		EventTimestamp: now,
+		Details:        req.Description,
+	}
+
+	workDate, _ := time.Parse("2006-01-02", req.WorkDate)
+	manual := &models.ManualTimeEntry{
+		UserID:          user.ID,
+		WorkDate:        workDate,
+		DurationMinutes: req.Duration,
+		EntityType:      req.EntityType,
+		Description:     req.Description,
+		EntityID:        req.EntityID,
+	}
+
+	if err := h.trackingUseCase.CreateManualTimeEntry(event, manual); err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{"message": "Entrada manual criada com sucesso"})
+}
+
+func (h *TrackingHandler) GetAllEntityByUser(c *gin.Context) {
+	user, errResp := h.permissionService.GetUser(c)
+	if errResp != nil {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": errResp.Error()})
+		return
+	}
+
+	isUser, _ := h.permissionService.IsUser(user.Roles)
+	isAdmin, _ := h.permissionService.IsAdmin(user.Roles)
+
+	var startDate, endDate time.Time
+	var userID uint64
+
+	startDateStr := c.Query("startDate")
+	endDateStr := c.Query("endDate")
+	userIdStr := c.Query("userId")
+
+	if userIdStr != "" {
+		userID, _ = strconv.ParseUint(userIdStr, 10, 64)
+	}
+
+	if startDateStr != "" {
+		startDate, _ = time.Parse("2006-01-02", startDateStr)
+	} else {
+		now := time.Now()
+		startDate = time.Date(now.Year(), now.Month(), 1, 0, 0, 0, 0, now.Location())
+	}
+
+	if isUser {
+		userID = user.ID
+	}
+
+	now := time.Now()
+	today := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location())
+
+	if endDateStr != "" {
+		parsedEndDate, _ := time.Parse("2006-01-02", endDateStr)
+		if parsedEndDate.After(today) {
+			endDate = today
+		} else {
+			endDate = parsedEndDate
+		}
+	} else {
+		endDate = today
+	}
+
+	entityType := c.Param("type")
+	if entityType == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Tipo da entidade é obrigatório"})
+		return
+	}
+
+	var entities []models.TimeTrackingEvent
+	if isAdmin {
+		var userIDPtr *uint64
+		if userID != 0 {
+			userIDPtr = &userID
+		}
+		entities, _ = h.trackingUseCase.GetAllEntityByUserAndCompany(entityType, userIDPtr, *user.CompanyID, startDate, endDate)
+	} else {
+		entities, _ = h.trackingUseCase.GetAllEntityByUser(entityType, userID, startDate, endDate)
+	}
+
+	dailyGroups := make(map[string][]models.TimeTrackingEvent)
+
+	currentDate := endDate
+	for currentDate.After(startDate) || currentDate.Equal(startDate) {
+		dateStr := currentDate.Format("2006-01-02")
+		dailyGroups[dateStr] = []models.TimeTrackingEvent{}
+		currentDate = currentDate.AddDate(0, 0, -1)
+	}
+
+	for _, event := range entities {
+		date := event.EventTimestamp.Format("2006-01-02")
+		dailyGroups[date] = append(dailyGroups[date], event)
+	}
+
+	type DailyGroup struct {
+		Date   string                     `json:"date"`
+		Events []models.TimeTrackingEvent `json:"events"`
+	}
+
+	var dates []string
+	for date := range dailyGroups {
+		dates = append(dates, date)
+	}
+
+	sort.Slice(dates, func(i, j int) bool {
+		dateI, _ := time.Parse("2006-01-02", dates[i])
+		dateJ, _ := time.Parse("2006-01-02", dates[j])
+		return dateI.After(dateJ)
+	})
+
+	var orderedGroups []DailyGroup
+	for _, date := range dates {
+		orderedGroups = append(orderedGroups, DailyGroup{
+			Date:   date,
+			Events: dailyGroups[date],
+		})
+	}
+
+	c.JSON(http.StatusOK, orderedGroups)
+}
+
 func (h *TrackingHandler) GetTrackingEntityByUser(c *gin.Context) {
 	user, errResp := h.permissionService.GetUser(c)
 	if errResp != nil {
@@ -46,13 +245,8 @@ func (h *TrackingHandler) GetTrackingEntityByUser(c *gin.Context) {
 		return
 	}
 
-	isAdmin, err := h.permissionService.IsAdmin(user.Roles)
-	isSuperAdmin, err := h.permissionService.IsSuperAdmin(user.Roles)
-
-	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
-		return
-	}
+	isAdmin, _ := h.permissionService.IsAdmin(user.Roles)
+	isSuperAdmin, _ := h.permissionService.IsSuperAdmin(user.Roles)
 
 	entityID, err := strconv.ParseUint(c.Param("id"), 10, 64)
 	if err != nil {
@@ -125,33 +319,44 @@ func (h *TrackingHandler) StartTracking(c *gin.Context) {
 		return
 	}
 
-	isAdmin, err := h.permissionService.IsAdmin(user.Roles)
-	isSuperAdmin, err := h.permissionService.IsSuperAdmin(user.Roles)
+	isAdmin, _ := h.permissionService.IsAdmin(user.Roles)
+	isSuperAdmin, _ := h.permissionService.IsSuperAdmin(user.Roles)
+	isUser, _ := h.permissionService.IsUser(user.Roles)
+	// hasPermission := h.permissionService.HasPermission(user.Roles, "tracking:start")
+
+	if req.UserID != nil {
+		if !isAdmin && !isSuperAdmin && user.ID != *req.UserID {
+			c.JSON(http.StatusForbidden, gin.H{"error": "você não tem permissão para iniciar tracking para outro usuário"})
+			return
+		}
+	}
+
+	currentSession, err := h.trackingUseCase.FindActiveSession(nil, entityType, user.ID)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return
 	}
 
-	if !isAdmin && !isSuperAdmin && user.ID != req.UserID {
-		c.JSON(http.StatusForbidden, gin.H{"error": "você não tem permissão para iniciar tracking para outro usuário"})
+	if isUser && currentSession != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "você já tem um tracking ativo"})
 		return
 	}
 
 	if !isAdmin {
-		req.UserID = user.ID
+		req.UserID = &user.ID
 	}
 
 	now := time.Now()
 	session := &models.TimeTrackingSession{
-		EntityID:   entityID,
-		EntityType: entityType,
-		UserID:     req.UserID,
+		EntityID:   &entityID,
+		EntityType: &entityType,
+		UserID:     *req.UserID,
 		StartTime:  now,
 		Status:     models.StatusActive,
 	}
 
 	event := &models.TimeTrackingEvent{
-		UserID:         req.UserID,
+		UserID:         *req.UserID,
 		EventType:      models.EventStart,
 		EventTimestamp: now,
 		Details:        req.Notes,
@@ -216,18 +421,20 @@ func (h *TrackingHandler) EndTracking(c *gin.Context) {
 		return
 	}
 
-	if !isAdmin && !isSuperAdmin && user.ID != req.UserID {
-		c.JSON(http.StatusForbidden, gin.H{"error": "você não tem permissão para finalizar tracking de outro usuário"})
-		return
+	if req.UserID != nil {
+		if !isAdmin && !isSuperAdmin && user.ID != *req.UserID {
+			c.JSON(http.StatusForbidden, gin.H{"error": "você não tem permissão para finalizar tracking de outro usuário"})
+			return
+		}
 	}
 
 	if !isAdmin {
-		req.UserID = user.ID
+		req.UserID = &user.ID
 	}
 
 	now := time.Now()
 	event := &models.TimeTrackingEvent{
-		UserID:         req.UserID,
+		UserID:         *req.UserID,
 		EventType:      models.EventStop,
 		EventTimestamp: now,
 		Details:        req.Notes,
@@ -280,6 +487,7 @@ func (h *TrackingHandler) GetTrackingHistory(c *gin.Context) {
 	}
 
 	isAdmin, err := h.permissionService.IsAdmin(user.Roles)
+	isSuperAdmin, err := h.permissionService.IsSuperAdmin(user.Roles)
 
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
@@ -290,7 +498,7 @@ func (h *TrackingHandler) GetTrackingHistory(c *gin.Context) {
 
 	filterUserID := c.Query("userId")
 
-	if isAdmin {
+	if isAdmin || isSuperAdmin {
 		if filterUserID != "" {
 			filterID, err := strconv.ParseUint(filterUserID, 10, 64)
 			if err != nil {

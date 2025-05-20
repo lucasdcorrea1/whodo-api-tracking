@@ -21,3 +21,15 @@ type UpdateUserDTO struct {
 	Password string     `json:"password" example:"novasenha"`
 	Profile  ProfileDTO `json:"profile"`
 }
+
+type CreateManualTimeEntryRequest struct {
+	WorkDate    string  `json:"work_date" example:"2021-01-01"`
+	Duration    int     `json:"duration" example:"3600"`
+	Description string  `json:"description" example:"Descrição da entrada manual"`
+	EntityID    *uint64 `json:"entity_id" example:"1"`
+	EntityType  *string `json:"entity_type" example:"ponto-hora"`
+}
+
+type CreateTrackingRequest struct {
+	Description string `json:"description" example:"Descrição da entrada manual"`
+}

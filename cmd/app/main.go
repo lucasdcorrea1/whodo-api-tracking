@@ -16,6 +16,7 @@ import (
 	"gitlab.com/whodo-projects/saas/whodo-api-tracking/internal/interfaces/http/handlers/websocket"
 	"gitlab.com/whodo-projects/saas/whodo-api-tracking/internal/interfaces/http/handlers/websocket/hub"
 	v1 "gitlab.com/whodo-projects/saas/whodo-api-tracking/internal/presentation/controllers/v1"
+	trackingModels "gitlab.com/whodo-projects/saas/whodo-api-tracking/shared/models"
 	"gitlab.com/whodo-projects/saas/whodo-api-tracking/shared/repositories"
 	"go.uber.org/zap"
 )
@@ -23,6 +24,20 @@ import (
 func main() {
 	app.LoadEnv()
 	databaseHandler.InitDB()
+
+	db := databaseHandler.GetDB()
+
+	db.Config.DisableForeignKeyConstraintWhenMigrating = true
+
+	migrator := db.Migrator()
+
+	migrator.CreateTable(&trackingModels.TimeTrackingSession{})
+	migrator.CreateTable(&trackingModels.TimeTrackingEvent{})
+	migrator.CreateTable(&trackingModels.ManualTimeEntry{})
+
+	migrator.CreateIndex(&trackingModels.TimeTrackingSession{}, "idx_tts_entity_user")
+	migrator.CreateIndex(&trackingModels.TimeTrackingSession{}, "idx_time_tracking_sessions_status")
+	migrator.CreateIndex(&trackingModels.ManualTimeEntry{}, "UserID")
 
 	r := gin.Default()
 	r.Use(gin.Logger(), gin.Recovery())

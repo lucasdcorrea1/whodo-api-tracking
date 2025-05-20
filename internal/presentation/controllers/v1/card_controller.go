@@ -26,12 +26,18 @@ func RegisterTrackingRoutes(router *gin.Engine,
 	api := router.Group("/api/v1")
 	api.Use(authMiddleware)
 	{
+		// Session
+		api.POST("/tracking/:type/:id", trackingHandler.CreateTracking)
 		api.POST("/tracking/:type/:id/start", trackingHandler.StartTracking)
 		api.POST("/tracking/:type/:id/end", trackingHandler.EndTracking)
-		api.GET("/tracking/:type/:id/history", trackingHandler.GetTrackingHistory)
-		api.GET("/tracking/:type/:id/users", trackingHandler.GetTrackingEntityByUser)
-		api.GET("/tracking/:type/:id/all", trackingHandler.GetAllTrackingHistory)
 
-		api.GET("/tracking/history/all", trackingHandler.GetAllTrackingHistory)
+		// Manual
+		api.POST("/tracking/:type/:id/manual", trackingHandler.CreateManualTimeEntry)
+
+		api.GET("/tracking/:type/:id/history", trackingHandler.GetTrackingHistory)
+		// api.GET("/tracking/:type/:id/users", trackingHandler.GetTrackingEntityByUser)
+		// api.GET("/tracking/:type/:id/all", trackingHandler.GetAllTrackingHistory)
+		api.GET("/tracking/:type/users", trackingHandler.GetAllEntityByUser)
+		// api.GET("/tracking/history/all", trackingHandler.GetAllTrackingHistory)
 	}
 }
