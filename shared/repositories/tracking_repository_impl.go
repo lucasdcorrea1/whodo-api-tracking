@@ -1,7 +1,6 @@
 package repositories
 
 import (
-	"log"
 	"time"
 
 	databaseHandler "gitlab.com/whodo-projects/saas/whodo-api-auth/shared/database"
@@ -135,7 +134,6 @@ func (r *trackingRepository) GetAllUsersTrackingHistory(entityID uint64, entityT
 
 func (r *trackingRepository) GetAllEntityByUser(entityType string, userID uint64, startDate, endDate time.Time) ([]models.TimeTrackingEvent, error) {
 	var sessions []models.TimeTrackingEvent
-	log.Println(entityType, userID, startDate, endDate)
 	query := r.db.Where("event_type = ? AND user_id = ?", entityType, userID)
 	if !startDate.IsZero() {
 		query = query.Where("DATE(event_timestamp) >= DATE(?)", startDate)
@@ -144,7 +142,7 @@ func (r *trackingRepository) GetAllEntityByUser(entityType string, userID uint64
 		endDate = time.Date(endDate.Year(), endDate.Month(), endDate.Day(), 23, 59, 59, 999999999, endDate.Location())
 		query = query.Where("DATE(event_timestamp) <= DATE(?)", endDate)
 	}
-	err := query.Order("event_timestamp asc").Find(&sessions).Error
+	err := query.Order("event_timestamp asc").Preload("User").Find(&sessions).Error
 	return sessions, err
 }
 
@@ -162,7 +160,7 @@ func (r *trackingRepository) GetAllEntityByUserAndCompany(entityType string, use
 	if !endDate.IsZero() {
 		query = query.Where("DATE(event_timestamp) <= DATE(?)", endDate)
 	}
-	err := query.Order("event_timestamp asc").Find(&sessions).Error
+	err := query.Order("event_timestamp asc").Preload("User").Find(&sessions).Error
 	return sessions, err
 }
 
