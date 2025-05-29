@@ -1,9 +1,19 @@
 FROM golang:1.22-alpine AS builder
 
-WORKDIR /app
+ARG GITLAB_USERNAME
+ARG GITLAB_TOKEN
 
-COPY go.mod go.sum ./
-RUN go mod download
+WORKDIR /app
+RUN apk add --no-cache git
+
+RUN printf "machine gitlab.com\n  login %s\n  password %s\n" \
+        "${GITLAB_USERNAME}" "${GITLAB_TOKEN}" \
+    > /root/.netrc \
+&& chmod 600 /root/.netrc
+
+ENV GOPRIVATE=gitlab.com/whodo-projects/saas/*
+ENV GOPROXY=direct
+ENV GONOSUMDB=gitlab.com/whodo-projects/saas/*
 
 COPY . .
 
@@ -17,6 +27,6 @@ WORKDIR /root/
 
 COPY --from=builder /app/whodo-api-tracking .
 
-EXPOSE 8045
+EXPOSE 8070
 
 CMD ["./whodo-api-tracking"]
