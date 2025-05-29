@@ -4,6 +4,7 @@ stages:
 
 variables:
   DOCKER_IMAGE: "$CI_REGISTRY_IMAGE:$CI_COMMIT_REF_NAME"
+  GOPRIVATE: "gitlab.com/whodo-projects/saas/*"
 
 build:
   stage: build
@@ -13,7 +14,7 @@ build:
   before_script:
     - docker login -u "$CI_REGISTRY_USER" -p "$CI_REGISTRY_PASSWORD" "$CI_REGISTRY"
   script:
-    - docker build -t "$DOCKER_IMAGE" .
+    - docker build --build-arg CI_JOB_TOKEN="$CI_JOB_TOKEN" --build-arg GITLAB_USERNAME="${GITLAB_USERNAME}" --build-arg GITLAB_TOKEN="${GITLAB_TOKEN}" -t "$DOCKER_IMAGE" .
     - docker push "$DOCKER_IMAGE"
   only:
     - main
