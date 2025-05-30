@@ -27,6 +27,6 @@ WORKDIR /root/
 
 COPY --from=builder /app/whodo-api-tracking .
 
-EXPOSE 8070
+EXPOSE 8045
 
 CMD ["./whodo-api-tracking"]
