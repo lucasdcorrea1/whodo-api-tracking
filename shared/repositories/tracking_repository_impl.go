@@ -171,9 +171,16 @@ func (r *trackingRepository) GetAllUsersTrackingHistory(entityID uint64, entityT
 	return sessions, err
 }
 
-func (r *trackingRepository) GetAllEntityByUser(entityType string, userID uint64, startDate, endDate time.Time) ([]models.ManualTimeEntry, error) {
+func (r *trackingRepository) GetAllEntityByUser(entityType string, userID *uint64, startDate, endDate time.Time) ([]models.ManualTimeEntry, error) {
 	var sessions []models.ManualTimeEntry
-	query := r.db.Where("entity_type = ? AND user_id = ?", entityType, userID)
+
+	var query *gorm.DB
+	if userID != nil {
+		query = r.db.Where("entity_type = ? AND user_id = ?", entityType, userID)
+	} else {
+		query = r.db.Where("entity_type = ?", entityType)
+	}
+
 	if !startDate.IsZero() {
 		query = query.Where("DATE(work_date) >= DATE(?)", startDate)
 	}

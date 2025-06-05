@@ -23,7 +23,7 @@ type TrackingRepository interface {
 	// GetUserWorkStats(entityID uint64, entityType string, userID uint64, startDate, endDate time.Time) ([]models.TimeTrackingDailySummary, error)
 	GetAllTrackingHistory(userID uint64, startDate, endDate time.Time) ([]models.TimeTrackingSession, error)
 	GetAllUsersTrackingHistory(entityID uint64, entityType string, companyID *uint64, startDate, endDate time.Time) ([]models.TimeTrackingSession, error)
-	GetAllEntityByUser(entityType string, userID uint64, startDate, endDate time.Time) ([]models.ManualTimeEntry, error)
+	GetAllEntityByUser(entityType string, userID *uint64, startDate, endDate time.Time) ([]models.ManualTimeEntry, error)
 	GetAllEntityByUserAndCompany(entityType string, userID *uint64, companyID uint64, startDate, endDate time.Time) ([]models.ManualTimeEntry, error)
 	GetAllEntitySessionByUser(entityType string, userID uint64, startDate, endDate time.Time) ([]models.TimeTrackingSession, error)
 	GetAllEntitySessionByUserAndCompany(entityType string, userID uint64, companyID uint64, startDate, endDate time.Time) ([]models.TimeTrackingSession, error)
