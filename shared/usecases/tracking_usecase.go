@@ -21,7 +21,7 @@ type TrackingUseCase interface {
 	GetAllTrackingHistory(userID uint64, startDate, endDate time.Time) ([]models.TimeTrackingSession, error)
 	GetAllUsersTrackingHistory(entityID uint64, entityType string, companyID *uint64, startDate, endDate time.Time) ([]models.TimeTrackingSession, error)
 	GetTrackingHistoryByUser(entityID uint64, entityType string, userID uint64) ([]models.TimeTrackingSession, error)
-	GetTrackingEntityByUser(entityID uint64, entityType string, userID uint64) ([]models.TimeTrackingSession, error)
+	GetTrackingEntityByUser(entityID uint64, entityType string, userID uint64) ([]models.ManualTimeEntry, error)
 	FindActiveSession(entityID *uint64, entityType string, userID uint64) (*models.TimeTrackingSession, error)
 	FindActiveSessionByEntity(entityID uint64, entityType string, userID uint64) (*models.TimeTrackingSession, error)
 	GetAllEntityByUser(entityType string, userID uint64, startDate, endDate time.Time) ([]models.ManualTimeEntry, error)
@@ -86,8 +86,8 @@ func (uc *trackingUseCase) FindActiveSession(entityID *uint64, entityType string
 	return uc.trackingRepo.FindActiveSession(nil, entityType, userID)
 }
 
-func (uc *trackingUseCase) GetTrackingEntityByUser(entityID uint64, entityType string, userID uint64) ([]models.TimeTrackingSession, error) {
-	return uc.trackingRepo.ListUserSessions(entityID, entityType, userID, time.Time{}, time.Now())
+func (uc *trackingUseCase) GetTrackingEntityByUser(entityID uint64, entityType string, userID uint64) ([]models.ManualTimeEntry, error) {
+	return uc.trackingRepo.GetAllEntityByUser(entityType, userID, time.Time{}, time.Now())
 }
 
 func (uc *trackingUseCase) ValidateUser(userID uint64) error {
