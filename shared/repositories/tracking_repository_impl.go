@@ -20,6 +20,45 @@ func NewTrackingRepository() repository.TrackingRepository {
 	}
 }
 
+func (r *trackingRepository) GetManualTimeEntry(entityID uint64, entityType string, userID *uint64, companyID *uint64) ([]models.ManualTimeEntry, error) {
+	var manualTimeEntry []models.ManualTimeEntry
+
+	query := r.db.Where("entity_id = ? AND entity_type = ?", entityID, entityType)
+
+	if userID != nil {
+		query = query.Where("user_id = ?", userID)
+	}
+
+	if companyID != nil {
+		query = query.Joins("INNER JOIN users ON manual_time_entries.user_id = users.id AND users.company_id = ?", companyID)
+	}
+
+	query = query.Preload("User")
+
+	err := query.Find(&manualTimeEntry).Error
+	return manualTimeEntry, err
+
+}
+
+func (r *trackingRepository) GetTracking(entityType string, companyID *uint64, userID *uint64, startDate, endDate time.Time) ([]models.TimeTrackingEvent, error) {
+	var tracking []models.TimeTrackingEvent
+	query := r.db.Where("event_type = ?", entityType)
+	if companyID != nil {
+		query = query.Joins("INNER JOIN users ON time_tracking_events.user_id = users.id AND users.company_id = ?", companyID)
+	}
+	if userID != nil {
+		query = query.Where("user_id = ?", userID)
+	}
+	if !startDate.IsZero() {
+		query = query.Where("DATE(event_timestamp) >= DATE(?)", startDate)
+	}
+	if !endDate.IsZero() {
+		query = query.Where("DATE(event_timestamp) <= DATE(?)", endDate)
+	}
+	err := query.Find(&tracking).Error
+	return tracking, err
+}
+
 func (r *trackingRepository) CreateTimeTrackingSession(session *models.TimeTrackingSession) error {
 	return r.db.Create(session).Error
 }
@@ -58,9 +97,9 @@ func (r *trackingRepository) ListUserSessions(entityID uint64, entityType string
 		query = query.Where("time_tracking_sessions.start_time <= ?", endDate)
 	}
 
-	// Use Joins em vez de Preload para obter dados do usuário
+	query = query.Joins("LEFT JOIN manual_time_entries ON time_tracking_sessions.id = manual_time_entries.entity_id")
 	query = query.Joins("LEFT JOIN users ON time_tracking_sessions.user_id = users.id")
-	query = query.Select("time_tracking_sessions.*")
+	query = query.Select("time_tracking_sessions.*, manual_time_entries.*")
 
 	err := query.Order("time_tracking_sessions.start_time desc").Find(&sessions).Error
 
@@ -132,35 +171,35 @@ func (r *trackingRepository) GetAllUsersTrackingHistory(entityID uint64, entityT
 	return sessions, err
 }
 
-func (r *trackingRepository) GetAllEntityByUser(entityType string, userID uint64, startDate, endDate time.Time) ([]models.TimeTrackingEvent, error) {
-	var sessions []models.TimeTrackingEvent
-	query := r.db.Where("event_type = ? AND user_id = ?", entityType, userID)
+func (r *trackingRepository) GetAllEntityByUser(entityType string, userID uint64, startDate, endDate time.Time) ([]models.ManualTimeEntry, error) {
+	var sessions []models.ManualTimeEntry
+	query := r.db.Where("entity_type = ? AND user_id = ?", entityType, userID)
 	if !startDate.IsZero() {
-		query = query.Where("DATE(event_timestamp) >= DATE(?)", startDate)
+		query = query.Where("DATE(work_date) >= DATE(?)", startDate)
 	}
 	if !endDate.IsZero() {
 		endDate = time.Date(endDate.Year(), endDate.Month(), endDate.Day(), 23, 59, 59, 999999999, endDate.Location())
-		query = query.Where("DATE(event_timestamp) <= DATE(?)", endDate)
+		query = query.Where("DATE(work_date) <= DATE(?)", endDate)
 	}
-	err := query.Order("event_timestamp asc").Preload("User").Find(&sessions).Error
+	err := query.Order("work_date asc").Find(&sessions).Error
 	return sessions, err
 }
 
-func (r *trackingRepository) GetAllEntityByUserAndCompany(entityType string, userID *uint64, companyID uint64, startDate, endDate time.Time) ([]models.TimeTrackingEvent, error) {
-	var sessions []models.TimeTrackingEvent
-	query := r.db.Model(&models.TimeTrackingEvent{}).
-		Where("event_type = ?", entityType)
+func (r *trackingRepository) GetAllEntityByUserAndCompany(entityType string, userID *uint64, companyID uint64, startDate, endDate time.Time) ([]models.ManualTimeEntry, error) {
+	var sessions []models.ManualTimeEntry
+	query := r.db.Model(&models.ManualTimeEntry{}).
+		Where("entity_type = ?", entityType)
 
 	if userID != nil {
 		query = query.Where("user_id = ?", userID)
 	}
 	if !startDate.IsZero() {
-		query = query.Where("DATE(event_timestamp) >= DATE(?)", startDate)
+		query = query.Where("DATE(work_date) >= DATE(?)", startDate)
 	}
 	if !endDate.IsZero() {
-		query = query.Where("DATE(event_timestamp) <= DATE(?)", endDate)
+		query = query.Where("DATE(work_date) <= DATE(?)", endDate)
 	}
-	err := query.Order("event_timestamp asc").Preload("User").Find(&sessions).Error
+	err := query.Order("work_date asc").Preload("User").Find(&sessions).Error
 	return sessions, err
 }
 

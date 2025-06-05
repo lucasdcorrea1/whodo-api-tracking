@@ -30,18 +30,20 @@ const (
 
 // Sessão de tracking de tempo
 type TimeTrackingSession struct {
-	ID               uint64             `json:"id" gorm:"primaryKey;autoIncrement"`
-	EntityID         *uint64            `json:"entityId,omitempty" gorm:"column:entity_id;index:idx_tts_entity_user;default:null"`
-	EntityType       *string            `json:"entityType,omitempty" gorm:"column:entity_type;index:idx_tts_entity_user;default:null"`
-	UserID           uint64             `json:"userId" gorm:"column:user_id;index:idx_tts_entity_user"`
-	User             *authModels.User   `json:"user" gorm:"foreignKey:UserID;references:ID;migration:false"`
-	StartTime        time.Time          `json:"startTime" gorm:"column:start_time"`
-	EndTime          *time.Time         `json:"endTime,omitempty" gorm:"column:end_time;default:null"`
-	TotalTimeMinutes float64            `json:"totalTimeMinutes" gorm:"column:total_time_minutes"`
-	Status           TimeTrackingStatus `json:"status" gorm:"column:status;index"`
-	Notes            string             `json:"notes,omitempty" gorm:"column:notes"`
-	CreatedAt        time.Time          `json:"createdAt" gorm:"column:created_at"`
-	UpdatedAt        time.Time          `json:"updatedAt" gorm:"column:updated_at"`
+	ID              uint64           `json:"id" gorm:"primaryKey;autoIncrement"`
+	EntityID        *uint64          `json:"entityId,omitempty" gorm:"column:entity_id;index:idx_tts_entity_user;default:null"`
+	EntityType      *string          `json:"entityType,omitempty" gorm:"column:entity_type;index:idx_tts_entity_user;default:null"`
+	UserID          uint64           `json:"userId" gorm:"column:user_id;index:idx_tts_entity_user"`
+	User            *authModels.User `json:"user" gorm:"foreignKey:UserID;references:ID;migration:false"`
+	StartTime       time.Time        `json:"startTime" gorm:"column:start_time"`
+	EndTime         *time.Time       `json:"endTime,omitempty" gorm:"column:end_time;default:null"`
+	DurationMinutes int              `json:"durationMinutes" gorm:"column:duration_minutes;->;default:0"`
+	// TotalTimeMinutes float64            `json:"totalTimeMinutes" gorm:"column:total_time_minutes"`
+	Status TimeTrackingStatus `json:"status" gorm:"column:status;index"`
+	// Notes     string             `json:"notes,omitempty" gorm:"column:notes"`
+	CreatedAt       time.Time        `json:"createdAt" gorm:"column:created_at"`
+	UpdatedAt       time.Time        `json:"updatedAt" gorm:"column:updated_at"`
+	ManualTimeEntry *ManualTimeEntry `json:"manualTimeEntry,omitempty" gorm:"foreignKey:EntityID;references:ID;migration:false"`
 }
 
 // TableName define o nome da tabela no banco de dados
@@ -68,16 +70,17 @@ func (TimeTrackingEvent) TableName() string {
 
 // Entrada manual de horas
 type ManualTimeEntry struct {
-	ID              uint64          `json:"id" gorm:"primaryKey;autoIncrement"`
-	UserID          uint64          `json:"user_id" gorm:"index;column:user_id"`
-	User            authModels.User `json:"user" gorm:"foreignKey:UserID;references:ID;migration:false"`
-	EntityID        *uint64         `json:"entity_id,omitempty" gorm:"column:entity_id;default:null"`
-	EntityType      *string         `json:"entity_type,omitempty" gorm:"column:entity_type;default:null"`
-	WorkDate        time.Time       `json:"work_date" gorm:"type:date;column:work_date"`
-	DurationMinutes int             `json:"duration_minutes" gorm:"column:duration_minutes"`
-	Description     string          `json:"description,omitempty" gorm:"column:description"`
-	CreatedAt       time.Time       `json:"created_at" gorm:"column:created_at"`
-	UpdatedAt       time.Time       `json:"updated_at" gorm:"column:updated_at"`
+	ID              uint64           `json:"id" gorm:"primaryKey;autoIncrement"`
+	UserID          uint64           `json:"user_id" gorm:"index;column:user_id"`
+	User            *authModels.User `json:"user" gorm:"foreignKey:UserID;references:ID;migration:false"`
+	EntityID        *uint64          `json:"entity_id,omitempty" gorm:"column:entity_id;default:null"`
+	EntityType      *string          `json:"entity_type,omitempty" gorm:"column:entity_type;default:null"`
+	WorkDate        time.Time        `json:"work_date" gorm:"type:date;column:work_date"`
+	DurationMinutes int              `json:"duration_minutes" gorm:"column:duration_minutes"`
+	Description     string           `json:"description,omitempty" gorm:"column:description"`
+	CreatedAt       time.Time        `json:"created_at" gorm:"column:created_at"`
+	UpdatedAt       time.Time        `json:"updated_at" gorm:"column:updated_at"`
+	SessionID       *uint64          `json:"session_id" gorm:"column:session_id;default:null"`
 }
 
 // TableName define o nome da tabela no banco de dados
@@ -111,6 +114,6 @@ func (m *ManualTimeEntry) PreloadUser(db *gorm.DB) error {
 		return err
 	}
 
-	m.User = user
+	m.User = &user
 	return nil
 }
