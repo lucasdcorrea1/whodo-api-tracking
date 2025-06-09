@@ -325,7 +325,7 @@ func (h *TrackingHandler) GetAllEntityByUser(c *gin.Context) {
 		}
 		entities, _ = h.trackingUseCase.GetAllEntityByUserAndCompany(entityType, userIDPtr, *user.CompanyID, startDate, endDate)
 	} else {
-		entities, _ = h.trackingUseCase.GetAllEntityByUser(entityType, &userID, startDate, endDate)
+		entities, _ = h.trackingUseCase.GetAllEntityByUser(nil, entityType, &userID, startDate, endDate)
 	}
 
 	log.Println("entityType, userID, startDate, endDate", entityType, userID, startDate, endDate)
@@ -403,7 +403,7 @@ func (h *TrackingHandler) GetTrackingEntityByUser(c *gin.Context) {
 		return
 	}
 
-	users, err := h.trackingUseCase.GetTrackingEntityByUser(entityID, entityType, &userId)
+	users, err := h.trackingUseCase.GetTrackingEntityByUser(&entityID, entityType, &userId)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return
