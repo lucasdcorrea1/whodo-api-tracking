@@ -2,7 +2,6 @@ package usecases
 
 import (
 	"errors"
-	"log"
 	"time"
 
 	permissions "gitlab.com/whodo-projects/saas/whodo-api-auth/shared/permissions"
@@ -12,19 +11,21 @@ import (
 
 type TrackingUseCase interface {
 	CreateTracking(entityID uint64, entityType string, event *models.TimeTrackingEvent) error
+	GetTracking(entityType string, companyID *uint64, userID *uint64, startDate, endDate time.Time) ([]models.TimeTrackingEvent, error)
+	GetManualTimeEntry(entityID uint64, entityType string, userID *uint64, companyID *uint64) ([]models.ManualTimeEntry, error)
 	CreateManualTimeEntry(event *models.TimeTrackingEvent, manual *models.ManualTimeEntry) error
 	ValidateUser(userID uint64) error
 	StartTracking(session *models.TimeTrackingSession, event *models.TimeTrackingEvent, isAdmin bool) error
-	EndTracking(entityID uint64, entityType string, event *models.TimeTrackingEvent, isAdmin bool) error
+	EndTracking(entityID uint64, entityType string, session *models.TimeTrackingSession, event *models.TimeTrackingEvent, isAdmin bool) error
 	GetTrackingHistory(entityID uint64, entityType string) ([]models.TimeTrackingSession, error)
 	GetAllTrackingHistory(userID uint64, startDate, endDate time.Time) ([]models.TimeTrackingSession, error)
 	GetAllUsersTrackingHistory(entityID uint64, entityType string, companyID *uint64, startDate, endDate time.Time) ([]models.TimeTrackingSession, error)
 	GetTrackingHistoryByUser(entityID uint64, entityType string, userID uint64) ([]models.TimeTrackingSession, error)
-	GetTrackingEntityByUser(entityID uint64, entityType string, userID uint64) ([]models.TimeTrackingSession, error)
+	GetTrackingEntityByUser(entityID uint64, entityType string, userID *uint64) ([]models.ManualTimeEntry, error)
 	FindActiveSession(entityID *uint64, entityType string, userID uint64) (*models.TimeTrackingSession, error)
 	FindActiveSessionByEntity(entityID uint64, entityType string, userID uint64) (*models.TimeTrackingSession, error)
-	GetAllEntityByUser(entityType string, userID uint64, startDate, endDate time.Time) ([]models.TimeTrackingEvent, error)
-	GetAllEntityByUserAndCompany(entityType string, userID *uint64, companyID uint64, startDate, endDate time.Time) ([]models.TimeTrackingEvent, error)
+	GetAllEntityByUser(entityType string, userID *uint64, startDate, endDate time.Time) ([]models.ManualTimeEntry, error)
+	GetAllEntityByUserAndCompany(entityType string, userID *uint64, companyID uint64, startDate, endDate time.Time) ([]models.ManualTimeEntry, error)
 	FindLastTracking(userID uint64, entityType string) (*models.TimeTrackingEvent, error)
 	GetAllEntitySessionByUser(entityType string, userID uint64, startDate, endDate time.Time) ([]models.TimeTrackingSession, error)
 	GetAllEntitySessionByUserAndCompany(entityType string, userID uint64, companyID uint64, startDate, endDate time.Time) ([]models.TimeTrackingSession, error)
@@ -40,6 +41,13 @@ func NewTrackingUseCase(trackingRepo repository.TrackingRepository, permissionSe
 		trackingRepo:      trackingRepo,
 		permissionService: permissionService,
 	}
+}
+
+func (uc *trackingUseCase) GetTracking(entityType string, companyID *uint64, userID *uint64, startDate, endDate time.Time) ([]models.TimeTrackingEvent, error) {
+	return uc.trackingRepo.GetTracking(entityType, companyID, userID, startDate, endDate)
+}
+func (uc *trackingUseCase) GetManualTimeEntry(entityID uint64, entityType string, userID *uint64, companyID *uint64) ([]models.ManualTimeEntry, error) {
+	return uc.trackingRepo.GetManualTimeEntry(entityID, entityType, userID, companyID)
 }
 
 func (uc *trackingUseCase) GetAllEntitySessionByUserAndCompany(entityType string, userID uint64, companyID uint64, startDate, endDate time.Time) ([]models.TimeTrackingSession, error) {
@@ -62,11 +70,11 @@ func (uc *trackingUseCase) CreateManualTimeEntry(event *models.TimeTrackingEvent
 	return uc.trackingRepo.CreateManualTimeEntry(event, manual)
 }
 
-func (uc *trackingUseCase) GetAllEntityByUserAndCompany(entityType string, userID *uint64, companyID uint64, startDate, endDate time.Time) ([]models.TimeTrackingEvent, error) {
+func (uc *trackingUseCase) GetAllEntityByUserAndCompany(entityType string, userID *uint64, companyID uint64, startDate, endDate time.Time) ([]models.ManualTimeEntry, error) {
 	return uc.trackingRepo.GetAllEntityByUserAndCompany(entityType, userID, companyID, startDate, endDate)
 }
 
-func (uc *trackingUseCase) GetAllEntityByUser(entityType string, userID uint64, startDate, endDate time.Time) ([]models.TimeTrackingEvent, error) {
+func (uc *trackingUseCase) GetAllEntityByUser(entityType string, userID *uint64, startDate, endDate time.Time) ([]models.ManualTimeEntry, error) {
 	return uc.trackingRepo.GetAllEntityByUser(entityType, userID, startDate, endDate)
 }
 
@@ -78,8 +86,8 @@ func (uc *trackingUseCase) FindActiveSession(entityID *uint64, entityType string
 	return uc.trackingRepo.FindActiveSession(nil, entityType, userID)
 }
 
-func (uc *trackingUseCase) GetTrackingEntityByUser(entityID uint64, entityType string, userID uint64) ([]models.TimeTrackingSession, error) {
-	return uc.trackingRepo.ListUserSessions(entityID, entityType, userID, time.Time{}, time.Now())
+func (uc *trackingUseCase) GetTrackingEntityByUser(entityID uint64, entityType string, userID *uint64) ([]models.ManualTimeEntry, error) {
+	return uc.trackingRepo.GetAllEntityByUser(entityType, userID, time.Time{}, time.Now())
 }
 
 func (uc *trackingUseCase) ValidateUser(userID uint64) error {
@@ -113,28 +121,10 @@ func (uc *trackingUseCase) StartTracking(session *models.TimeTrackingSession, ev
 	return uc.trackingRepo.CreateTimeTracking(event)
 }
 
-func (uc *trackingUseCase) EndTracking(entityID uint64, entityType string, event *models.TimeTrackingEvent, isAdmin bool) error {
-	log.Println("EndTracking", entityID, entityType, event.UserID)
-	activeSession, err := uc.trackingRepo.FindActiveSession(&entityID, entityType, event.UserID)
-	if err != nil {
+func (uc *trackingUseCase) EndTracking(entityID uint64, entityType string, session *models.TimeTrackingSession, event *models.TimeTrackingEvent, isAdmin bool) error {
+	if err := uc.trackingRepo.UpdateTimeTrackingSession(session); err != nil {
 		return err
 	}
-	if activeSession == nil {
-		return errors.New("não existe uma sessão ativa para este usuário nesta entidade")
-	}
-
-	activeSession.Status = models.StatusCompleted
-	now := event.EventTimestamp
-	activeSession.EndTime = &now
-
-	duration := now.Sub(activeSession.StartTime)
-	activeSession.TotalTimeMinutes = duration.Minutes()
-
-	if err := uc.trackingRepo.UpdateTimeTrackingSession(activeSession); err != nil {
-		return err
-	}
-
-	event.SessionID = &activeSession.ID
 
 	return uc.trackingRepo.CreateTimeTracking(event)
 }
