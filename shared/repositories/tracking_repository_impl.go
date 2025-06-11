@@ -200,6 +200,8 @@ func (r *trackingRepository) GetAllEntityByUserAndCompany(entityType string, use
 	query := r.db.Model(&models.ManualTimeEntry{}).
 		Where("entity_type = ?", entityType)
 
+	query = query.Joins("INNER JOIN users ON manual_time_entries.user_id = users.id AND users.company_id = ?", companyID)
+
 	if userID != nil {
 		query = query.Where("user_id = ?", userID)
 	}
